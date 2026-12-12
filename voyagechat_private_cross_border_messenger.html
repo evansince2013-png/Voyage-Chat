@@ -1,0 +1,1061 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>VoyageChat — Private Encrypted Messenger</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Google Fonts: Inter & JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <!-- Tailwind Configuration -->
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#eef2ff',
+                            100: '#e0e7ff',
+                            400: '#818cf8',
+                            500: '#6366f1',
+                            600: '#4f46e5',
+                            700: '#4338ca',
+                        },
+                        darkbg: '#090d16',
+                        darkcard: '#111827',
+                        darkborder: '#1f2937'
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Custom Scrollbar for sleek appearance */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(156, 163, 175, 0.3);
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(156, 163, 175, 0.5);
+        }
+        
+        /* Prevent pull-to-refresh on mobile */
+        body {
+            overscroll-behavior-y: contain;
+        }
+
+        /* Subtle glassmorphism */
+        .glass-header {
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+        }
+
+        /* Message entrance animation */
+        @keyframes slideUpFade {
+            from {
+                opacity: 0;
+                transform: translateY(10px) scale(0.98);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0) scale(1);
+            }
+        }
+        .msg-animate {
+            animation: slideUpFade 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-darkbg dark:text-slate-100 font-sans antialiased selection:bg-brand-500 selection:text-white h-[100dvh] flex flex-col overflow-hidden transition-colors duration-200">
+
+    <!-- Toast Notification Container (Replaces alert) -->
+    <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 flex flex-col gap-2 pointer-events-none w-[90%] max-w-sm"></div>
+
+    <!-- ===================================================================== -->
+    <!-- ONBOARDING / ROOM LOGIN SCREEN                                        -->
+    <!-- ===================================================================== -->
+    <div id="onboarding-screen" class="flex-1 flex flex-col justify-center items-center p-4 sm:p-6 overflow-y-auto">
+        <div class="w-full max-w-md bg-white dark:bg-darkcard border border-slate-200 dark:border-darkborder rounded-3xl shadow-2xl p-6 sm:p-8 transition-all">
+            
+            <!-- Top Bar: Brand & Theme Toggle -->
+            <div class="flex items-center justify-between mb-6">
+                <div class="flex items-center gap-3">
+                    <div class="w-11 h-11 rounded-2xl bg-gradient-to-tr from-brand-600 to-indigo-400 flex items-center justify-center text-white shadow-lg shadow-brand-500/30">
+                        <i data-lucide="shield-check" class="w-6 h-6"></i>
+                    </div>
+                    <div>
+                        <h1 class="text-xl font-bold tracking-tight">VoyageChat</h1>
+                        <p class="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1">
+                            <span class="w-2 h-2 rounded-full bg-emerald-500 inline-block"></span>
+                            AES-GCM 256-bit E2EE
+                        </p>
+                    </div>
+                </div>
+                <button type="button" onclick="toggleTheme()" class="p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition" aria-label="Toggle Theme">
+                    <i data-lucide="sun" class="w-5 h-5 hidden dark:block"></i>
+                    <i data-lucide="moon" class="w-5 h-5 block dark:hidden"></i>
+                </button>
+            </div>
+
+            <!-- Live Dual Timezone Pill -->
+            <div class="mb-6 p-3 rounded-2xl bg-slate-100/80 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/60 flex items-center justify-between text-xs">
+                <div class="flex items-center gap-2">
+                    <span class="text-base">📍</span>
+                    <div>
+                        <div class="text-slate-500 dark:text-slate-400 font-medium">Your Local Time</div>
+                        <div id="login-local-time" class="font-mono font-semibold text-slate-800 dark:text-slate-200">--:--</div>
+                    </div>
+                </div>
+                <div class="h-6 w-[1px] bg-slate-300 dark:bg-slate-700"></div>
+                <div class="flex items-center gap-2 text-right">
+                    <div>
+                        <div class="text-slate-500 dark:text-slate-400 font-medium">Moscow (MSK)</div>
+                        <div id="login-msk-time" class="font-mono font-semibold text-brand-600 dark:text-brand-400">--:--</div>
+                    </div>
+                    <span class="text-base">🇷🇺</span>
+                </div>
+            </div>
+
+            <!-- Form -->
+            <form id="join-form" class="space-y-4">
+                <div>
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Your Display Name</label>
+                    <div class="relative">
+                        <i data-lucide="user" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                        <input type="text" id="input-name" required maxlength="24" placeholder="e.g., Alex or Dmitry"
+                            class="w-full pl-10 pr-4 py-3 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 outline-none text-sm transition">
+                    </div>
+                </div>
+
+                <div>
+                    <div class="flex items-center justify-between mb-1.5">
+                        <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Shared Room Code</label>
+                        <button type="button" onclick="generateRandomRoom()" class="text-xs font-medium text-brand-600 dark:text-brand-400 hover:underline flex items-center gap-1">
+                            <i data-lucide="sparkles" class="w-3 h-3"></i> Generate New
+                        </button>
+                    </div>
+                    <div class="relative">
+                        <i data-lucide="hash" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                        <input type="text" id="input-room" required maxlength="32" placeholder="e.g., MOSCOW-TRIP-26"
+                            class="w-full pl-10 pr-4 py-3 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 outline-none text-sm font-mono uppercase transition">
+                    </div>
+                </div>
+
+                <div>
+                    <div class="flex items-center justify-between mb-1.5">
+                        <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Secret Encryption Passphrase</label>
+                        <span class="text-[11px] text-slate-400">Never leaves your device</span>
+                    </div>
+                    <div class="relative">
+                        <i data-lucide="key-round" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                        <input type="password" id="input-passphrase" required minlength="4" placeholder="Shared secret key..."
+                            class="w-full pl-10 pr-11 py-3 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 outline-none text-sm transition">
+                        <button type="button" onclick="togglePassphraseVisibility()" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1">
+                            <i id="pass-eye-icon" data-lucide="eye" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="pt-2 flex flex-col sm:flex-row gap-2.5">
+                    <button type="submit" id="btn-join"
+                        class="flex-1 py-3.5 px-5 rounded-xl bg-brand-600 hover:bg-brand-700 active:scale-[0.99] text-white font-semibold text-sm shadow-lg shadow-brand-600/25 flex items-center justify-center gap-2 transition">
+                        <span>Enter Encrypted Room</span>
+                        <i data-lucide="arrow-right" class="w-4 h-4"></i>
+                    </button>
+                    <button type="button" onclick="copyInviteDetails()" title="Copy Room Invite"
+                        class="py-3.5 px-4 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-medium text-sm flex items-center justify-center gap-2 transition">
+                        <i data-lucide="share-2" class="w-4 h-4"></i>
+                        <span class="sm:hidden">Copy Invite Details</span>
+                    </button>
+                </div>
+            </form>
+
+            <p class="mt-5 text-center text-xs text-slate-400 dark:text-slate-500 leading-relaxed">
+                Messages are encrypted locally via Web Crypto (PBKDF2 + AES-GCM) before syncing. Both participants must enter the exact same Room Code and Passphrase.
+            </p>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MAIN CHAT APPLICATION SCREEN                                          -->
+    <!-- ===================================================================== -->
+    <div id="chat-screen" class="hidden flex-1 flex flex-col h-[100dvh] max-w-4xl w-full mx-auto bg-white dark:bg-darkcard sm:border-x border-slate-200 dark:border-darkborder shadow-2xl overflow-hidden">
+        
+        <!-- Top Header -->
+        <header class="glass-header bg-white/90 dark:bg-darkcard/90 border-b border-slate-200 dark:border-darkborder px-3 sm:px-5 py-3 flex items-center justify-between gap-2 z-20 shrink-0">
+            <!-- Left: Back & Room Info -->
+            <div class="flex items-center gap-2.5 min-w-0">
+                <button type="button" onclick="leaveRoom()" title="Leave Room"
+                    class="p-2 rounded-xl text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition shrink-0">
+                    <i data-lucide="log-out" class="w-5 h-5 rotate-180"></i>
+                </button>
+                <div class="min-w-0">
+                    <div class="flex items-center gap-2">
+                        <h2 id="header-room-name" class="font-bold text-sm sm:text-base font-mono truncate">ROOM-CODE</h2>
+                        <span id="connection-badge" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 shrink-0">
+                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                            <span id="connection-text">E2EE Live</span>
+                        </span>
+                    </div>
+                    <p id="header-peer-status" class="text-xs text-slate-500 dark:text-slate-400 truncate">
+                        Waiting for friend to join...
+                    </p>
+                </div>
+            </div>
+
+            <!-- Center/Right: World Clocks & Actions -->
+            <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+                <!-- Dual Time Pill (Compact on Mobile) -->
+                <div class="hidden md:flex items-center gap-3 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200/60 dark:border-slate-700/60 text-xs">
+                    <div>
+                        <span class="text-slate-400">You:</span>
+                        <span id="chat-local-time" class="font-mono font-semibold">--:--</span>
+                    </div>
+                    <span class="text-slate-300 dark:text-slate-600">|</span>
+                    <div>
+                        <span class="text-slate-400">🇷🇺 MSK:</span>
+                        <span id="chat-msk-time" class="font-mono font-semibold text-brand-600 dark:text-brand-400">--:--</span>
+                    </div>
+                </div>
+
+                <!-- Copy Invite Button -->
+                <button type="button" onclick="copyInviteDetails()" title="Copy Room Invite Link & Code"
+                    class="p-2 sm:px-3 sm:py-2 rounded-xl bg-brand-50 dark:bg-brand-500/10 text-brand-600 dark:text-brand-400 hover:bg-brand-100 dark:hover:bg-brand-500/20 text-xs font-semibold flex items-center gap-1.5 transition">
+                    <i data-lucide="user-plus" class="w-4 h-4"></i>
+                    <span class="hidden sm:inline">Invite</span>
+                </button>
+
+                <!-- Language Helper Toggle -->
+                <button type="button" id="btn-toggle-lang-bar" onclick="toggleLangHelper()" title="Russian / English Travel Phrasebook & Helper"
+                    class="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-bold flex items-center gap-1 transition">
+                    <span>RU/EN</span>
+                </button>
+
+                <!-- Theme Toggle -->
+                <button type="button" onclick="toggleTheme()" title="Toggle Dark/Light Mode"
+                    class="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition">
+                    <i data-lucide="sun" class="w-4 h-4 hidden dark:block"></i>
+                    <i data-lucide="moon" class="w-4 h-4 block dark:hidden"></i>
+                </button>
+            </div>
+        </header>
+
+        <!-- Mobile Clock Strip (Visible only on small screens) -->
+        <div class="md:hidden bg-slate-50 dark:bg-slate-900/70 border-b border-slate-200/70 dark:border-darkborder px-4 py-1.5 flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 shrink-0">
+            <span>📍 Local: <strong id="mobile-local-time" class="font-mono text-slate-700 dark:text-slate-200">--:--</strong></span>
+            <span>🇷🇺 Moscow (MSK): <strong id="mobile-msk-time" class="font-mono text-brand-600 dark:text-brand-400">--:--</strong></span>
+        </div>
+
+        <!-- Collapsible Russian / English Travel Helper & Quick-Translate Drawer -->
+        <div id="lang-helper-drawer" class="hidden bg-indigo-50/90 dark:bg-slate-900/95 border-b border-indigo-100 dark:border-slate-800 p-3 sm:p-4 shrink-0 transition-all">
+            <div class="flex items-center justify-between mb-2.5">
+                <div class="flex items-center gap-2">
+                    <span class="text-sm">🇷🇺</span>
+                    <h3 class="text-xs font-bold uppercase tracking-wider text-brand-700 dark:text-brand-400">Russia Trip Quick-Phrases & Dual-Text Helper</h3>
+                </div>
+                <div class="flex items-center gap-2">
+                    <label class="inline-flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-300 cursor-pointer select-none">
+                        <input type="checkbox" id="toggle-bilingual-mode" checked class="rounded text-brand-600 focus:ring-brand-500">
+                        <span>Insert both EN + RU</span>
+                    </label>
+                    <button type="button" onclick="toggleLangHelper()" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1">
+                        <i data-lucide="x" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            </div>
+            
+            <!-- Quick Travel Phrase Chips -->
+            <div class="flex flex-wrap gap-1.5 mb-2.5" id="phrase-chips">
+                <!-- Populated by JS -->
+            </div>
+
+            <!-- External Quick Translate Bridge -->
+            <div class="flex items-center justify-between pt-2 border-t border-indigo-200/50 dark:border-slate-800 text-[11px] text-slate-500 dark:text-slate-400">
+                <span>Need a custom translation?</span>
+                <div class="flex gap-3">
+                    <button type="button" onclick="openTranslator('en-ru')" class="text-brand-600 dark:text-brand-400 font-medium hover:underline flex items-center gap-1">
+                        Translate EN → RU <i data-lucide="external-link" class="w-3 h-3"></i>
+                    </button>
+                    <button type="button" onclick="openTranslator('ru-en')" class="text-brand-600 dark:text-brand-400 font-medium hover:underline flex items-center gap-1">
+                        Translate RU → EN <i data-lucide="external-link" class="w-3 h-3"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Messages Scroll Area -->
+        <main id="messages-container" class="flex-1 overflow-y-auto p-3 sm:p-5 space-y-3 bg-slate-50/60 dark:bg-darkbg/50 scroll-smooth">
+            <!-- Encryption Banner -->
+            <div class="max-w-md mx-auto my-2 p-3 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-center text-xs text-amber-800 dark:text-amber-200/90 flex items-center justify-center gap-2">
+                <i data-lucide="lock" class="w-4 h-4 text-amber-500 shrink-0"></i>
+                <span>End-to-end encrypted with your room passphrase. Only people with the exact key can read these messages.</span>
+            </div>
+            
+            <!-- Messages will be injected here -->
+            <div id="messages-list" class="space-y-3 pb-2"></div>
+        </main>
+
+        <!-- Emoji Picker Popover -->
+        <div id="emoji-picker" class="hidden mx-3 sm:mx-5 mb-2 p-2.5 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-xl z-20">
+            <div class="grid grid-cols-8 sm:grid-cols-10 gap-1 text-xl text-center" id="emoji-grid">
+                <!-- Populated by JS -->
+            </div>
+        </div>
+
+        <!-- Bottom Input Bar -->
+        <footer class="bg-white dark:bg-darkcard border-t border-slate-200 dark:border-darkborder p-2.5 sm:p-4 shrink-0">
+            <form id="message-form" class="flex items-end gap-2">
+                <!-- Emoji Button -->
+                <button type="button" onclick="toggleEmojiPicker()" title="Insert Emoji"
+                    class="p-3 rounded-2xl text-slate-500 hover:text-brand-600 dark:text-slate-400 dark:hover:text-brand-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition shrink-0">
+                    <i data-lucide="smile" class="w-5 h-5"></i>
+                </button>
+
+                <!-- Textarea Input -->
+                <div class="flex-1 relative">
+                    <textarea id="message-input" rows="1" placeholder="Write an encrypted message..."
+                        class="w-full px-4 py-3 rounded-2xl bg-slate-100 dark:bg-slate-900 border border-transparent focus:border-brand-500 focus:bg-white dark:focus:bg-slate-950 focus:ring-2 focus:ring-brand-500/20 outline-none text-sm resize-none max-h-32 leading-snug transition"></textarea>
+                </div>
+
+                <!-- Send Button -->
+                <button type="submit" id="btn-send" title="Send Encrypted Message"
+                    class="p-3 sm:px-5 rounded-2xl bg-brand-600 hover:bg-brand-700 active:scale-95 text-white font-semibold text-sm shadow-md shadow-brand-600/20 flex items-center justify-center gap-2 transition shrink-0">
+                    <span class="hidden sm:inline">Send</span>
+                    <i data-lucide="send" class="w-4 h-4"></i>
+                </button>
+            </form>
+        </footer>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- APPLICATION LOGIC (Web Crypto E2EE + Firebase Realtime Sync)          -->
+    <!-- ===================================================================== -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, doc, addDoc, setDoc, updateDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // ---------------------------------------------------------------------
+        // 1. GLOBAL STATE & CONFIGURATION
+        // ---------------------------------------------------------------------
+        const state = {
+            userId: null,
+            displayName: '',
+            roomId: '',
+            passphrase: '',
+            cryptoKey: null,
+            unsubscribeMessages: null,
+            unsubscribePresence: null,
+            presenceInterval: null,
+            messages: [],
+            peers: {}
+        };
+
+        // Initialize Lucide Icons
+        lucide.createIcons();
+
+        // Parse URL parameters for effortless invite links (?room=XYZ)
+        const urlParams = new URLSearchParams(window.location.search);
+        if (urlParams.has('room')) {
+            document.getElementById('input-room').value = urlParams.get('room').toUpperCase();
+        }
+
+        // ---------------------------------------------------------------------
+        // 2. FIREBASE INITIALIZATION & AUTHENTICATION
+        // ---------------------------------------------------------------------
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'voyage-chat-e2ee';
+        let db = null;
+        let auth = null;
+        let isFirebaseReady = false;
+
+        async function initFirebase() {
+            try {
+                if (typeof __firebase_config === 'undefined') {
+                    console.warn("Firebase config not found. Running in local fallback mode.");
+                    updateConnectionStatus('Local Demo Mode', 'amber');
+                    return;
+                }
+
+                const firebaseConfig = JSON.parse(__firebase_config);
+                const app = initializeApp(firebaseConfig);
+                auth = getAuth(app);
+                db = getFirestore(app);
+
+                // RULE 3: Auth before any Firestore operation
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    await signInWithCustomToken(auth, __initial_auth_token);
+                } else {
+                    await signInAnonymously(auth);
+                }
+
+                state.userId = auth.currentUser?.uid || crypto.randomUUID();
+                isFirebaseReady = true;
+                updateConnectionStatus('E2EE Cloud Sync', 'emerald');
+            } catch (error) {
+                console.error("Firebase initialization failed:", error);
+                state.userId = crypto.randomUUID();
+                updateConnectionStatus('Offline / Local Mode', 'amber');
+                showToast("Cloud sync unavailable; switched to local session mode.", "warning");
+            }
+        }
+
+        // Start Firebase immediately
+        initFirebase();
+
+        // ---------------------------------------------------------------------
+        // 3. CLIENT-SIDE AES-GCM END-TO-END ENCRYPTION (WEB CRYPTO API)
+        // ---------------------------------------------------------------------
+        
+        /**
+         * Derives a 256-bit AES-GCM CryptoKey from the shared passphrase and Room ID
+         * using PBKDF2 with 100,000 iterations of SHA-256.
+         */
+        async function deriveEncryptionKey(passphrase, roomId) {
+            const encoder = new TextEncoder();
+            const keyMaterial = await window.crypto.subtle.importKey(
+                "raw",
+                encoder.encode(passphrase),
+                { name: "PBKDF2" },
+                false,
+                ["deriveKey"]
+            );
+
+            // Use the normalized Room ID as a deterministic salt so both peers derive the exact same key
+            const salt = encoder.encode(`VoyageChat-Salt-${roomId.trim().toUpperCase()}`);
+
+            return await window.crypto.subtle.deriveKey(
+                {
+                    name: "PBKDF2",
+                    salt: salt,
+                    iterations: 100000,
+                    hash: "SHA-256"
+                },
+                keyMaterial,
+                { name: "AES-GCM", length: 256 },
+                false,
+                ["encrypt", "decrypt"]
+            );
+        }
+
+        /**
+         * Encrypts a plaintext string into Base64 IV + Base64 Ciphertext
+         */
+        async function encryptText(plaintext, cryptoKey) {
+            const encoder = new TextEncoder();
+            const iv = window.crypto.getRandomValues(new Uint8Array(12)); // 96-bit standard IV for AES-GCM
+            const encodedData = encoder.encode(plaintext);
+
+            const ciphertextBuffer = await window.crypto.subtle.encrypt(
+                { name: "AES-GCM", iv: iv },
+                cryptoKey,
+                encodedData
+            );
+
+            return {
+                iv: arrayBufferToBase64(iv),
+                ciphertext: arrayBufferToBase64(ciphertextBuffer)
+            };
+        }
+
+        /**
+         * Decrypts Base64 IV + Base64 Ciphertext back into plaintext.
+         * Throws an error if the passphrase is wrong (authentication tag mismatch).
+         */
+        async function decryptText(ivBase64, ciphertextBase64, cryptoKey) {
+            const iv = base64ToArrayBuffer(ivBase64);
+            const ciphertext = base64ToArrayBuffer(ciphertextBase64);
+
+            const decryptedBuffer = await window.crypto.subtle.decrypt(
+                { name: "AES-GCM", iv: new Uint8Array(iv) },
+                cryptoKey,
+                ciphertext
+            );
+
+            const decoder = new TextDecoder();
+            return decoder.decode(decryptedBuffer);
+        }
+
+        function arrayBufferToBase64(buffer) {
+            const bytes = new Uint8Array(buffer);
+            let binary = '';
+            for (let i = 0; i < bytes.byteLength; i++) {
+                binary += String.fromCharCode(bytes[i]);
+            }
+            return window.btoa(binary);
+        }
+
+        function base64ToArrayBuffer(base64) {
+            const binary = window.atob(base64);
+            const bytes = new Uint8Array(binary.length);
+            for (let i = 0; i < binary.length; i++) {
+                bytes[i] = binary.charCodeAt(i);
+            }
+            return bytes.buffer;
+        }
+
+        // ---------------------------------------------------------------------
+        // 4. ROOM JOINING, PRESENCE & REALTIME FIRESTORE SYNC
+        // ---------------------------------------------------------------------
+        document.getElementById('join-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const btn = document.getElementById('btn-join');
+            const nameInput = document.getElementById('input-name').value.trim();
+            const roomInput = document.getElementById('input-room').value.trim().toUpperCase().replace(/[^A-Z0-9-_]/g, '');
+            const passInput = document.getElementById('input-passphrase').value;
+
+            if (!nameInput || !roomInput || !passInput) {
+                showToast("Please fill in your name, room code, and passphrase.", "error");
+                return;
+            }
+
+            btn.disabled = true;
+            btn.innerHTML = `<i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i><span>Deriving Keys...</span>`;
+            lucide.createIcons();
+
+            try {
+                state.displayName = nameInput;
+                state.roomId = roomInput;
+                state.passphrase = passInput;
+
+                // Derive AES-256 key locally
+                state.cryptoKey = await deriveEncryptionKey(passInput, roomInput);
+
+                // Update URL quietly without reloading so user can bookmark/share
+                const newUrl = new URL(window.location);
+                newUrl.searchParams.set('room', roomInput);
+                window.history.replaceState({}, '', newUrl);
+
+                // Switch UI to Chat Screen
+                document.getElementById('header-room-name').textContent = roomInput;
+                document.getElementById('onboarding-screen').classList.add('hidden');
+                document.getElementById('chat-screen').classList.remove('hidden');
+
+                // Start Realtime Sync if Firebase is active
+                if (isFirebaseReady && auth.currentUser) {
+                    subscribeToRoomMessages();
+                    startPresenceHeartbeat();
+                } else {
+                    renderMessages([]);
+                }
+
+                showToast(`Joined encrypted room ${roomInput}`, "success");
+            } catch (err) {
+                console.error("Failed to join room:", err);
+                showToast("Error initializing encryption keys.", "error");
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = `<span>Enter Encrypted Room</span><i data-lucide="arrow-right" class="w-4 h-4"></i>`;
+                lucide.createIcons();
+            }
+        });
+
+        /**
+         * Subscribes to encrypted messages in Firestore using strict artifact paths.
+         * Follows Rule 1 (Strict Paths) & Rule 2 (No compound queries/orderBy).
+         */
+        function subscribeToRoomMessages() {
+            if (!isFirebaseReady || !auth.currentUser) return;
+
+            const collectionName = `voyage_msgs_${state.roomId}`;
+            const msgsRef = collection(db, 'artifacts', appId, 'public', 'data', collectionName);
+
+            state.unsubscribeMessages = onSnapshot(msgsRef, async (snapshot) => {
+                const rawDocs = [];
+                snapshot.forEach((docSnap) => {
+                    rawDocs.push({ id: docSnap.id, ...docSnap.data() });
+                });
+
+                // Sort chronologically in JavaScript memory (Rule 2)
+                rawDocs.sort((a, b) => (a.timestamp || 0) - (b.timestamp || 0));
+
+                // Decrypt messages locally
+                const processedMessages = await Promise.all(rawDocs.map(async (msg) => {
+                    try {
+                        const decryptedSender = await decryptText(msg.senderIv, msg.senderCipher, state.cryptoKey);
+                        const decryptedBody = await decryptText(msg.bodyIv, msg.bodyCipher, state.cryptoKey);
+
+                        // Mark incoming unread messages as read
+                        if (msg.senderId !== state.userId && (!msg.readBy || !msg.readBy.includes(state.userId))) {
+                            markMessageAsRead(collectionName, msg.id, msg.readBy || []);
+                        }
+
+                        return {
+                            id: msg.id,
+                            senderId: msg.senderId,
+                            senderName: decryptedSender,
+                            text: decryptedBody,
+                            timestamp: msg.timestamp,
+                            readBy: msg.readBy || [],
+                            decryptionFailed: false
+                        };
+                    } catch (e) {
+                        // Wrong passphrase for this specific message
+                        return {
+                            id: msg.id,
+                            senderId: msg.senderId,
+                            senderName: "Encrypted User",
+                            text: "🔒 Unable to decrypt message (Passphrase mismatch)",
+                            timestamp: msg.timestamp,
+                            readBy: msg.readBy || [],
+                            decryptionFailed: true
+                        };
+                    }
+                }));
+
+                state.messages = processedMessages;
+                renderMessages(processedMessages);
+            }, (error) => {
+                console.error("Message listener error:", error);
+                showToast("Connection interrupted. Retrying...", "error");
+            });
+        }
+
+        /**
+         * Updates read receipt array on incoming messages
+         */
+        async function markMessageAsRead(collectionName, docId, currentReadBy) {
+            if (!isFirebaseReady || !auth.currentUser) return;
+            try {
+                const docRef = doc(db, 'artifacts', appId, 'public', 'data', collectionName, docId);
+                const updatedReadBy = Array.from(new Set([...currentReadBy, state.userId]));
+                await updateDoc(docRef, { readBy: updatedReadBy });
+            } catch (err) {
+                // Ignore minor race conditions on read receipts
+            }
+        }
+
+        /**
+         * Tracks active peers in the room via lightweight encrypted presence heartbeats
+         */
+        function startPresenceHeartbeat() {
+            if (!isFirebaseReady || !auth.currentUser) return;
+
+            const presenceColName = `voyage_presence_${state.roomId}`;
+            const presenceColRef = collection(db, 'artifacts', appId, 'public', 'data', presenceColName);
+            const myPresenceDoc = doc(db, 'artifacts', appId, 'public', 'data', presenceColName, state.userId);
+
+            const sendHeartbeat = async () => {
+                if (!auth.currentUser || !state.cryptoKey) return;
+                try {
+                    const encName = await encryptText(state.displayName, state.cryptoKey);
+                    await setDoc(myPresenceDoc, {
+                        userId: state.userId,
+                        nameIv: encName.iv,
+                        nameCipher: encName.ciphertext,
+                        lastSeen: Date.now()
+                    });
+                } catch (e) {
+                    console.warn("Presence heartbeat skipped:", e);
+                }
+            };
+
+            // Send immediately and every 15 seconds
+            sendHeartbeat();
+            state.presenceInterval = setInterval(sendHeartbeat, 15000);
+
+            // Listen to room peers
+            state.unsubscribePresence = onSnapshot(presenceColRef, async (snapshot) => {
+                const now = Date.now();
+                const activePeers = [];
+
+                for (const docSnap of snapshot.docs) {
+                    const data = docSnap.data();
+                    if (data.userId === state.userId) continue;
+                    // Consider peer online if seen in the last 45 seconds
+                    if (now - (data.lastSeen || 0) < 45000) {
+                        try {
+                            const peerName = await decryptText(data.nameIv, data.nameCipher, state.cryptoKey);
+                            activePeers.push(peerName);
+                        } catch {
+                            activePeers.push("Unknown Peer (Wrong Key)");
+                        }
+                    }
+                }
+
+                const statusEl = document.getElementById('header-peer-status');
+                if (activePeers.length > 0) {
+                    statusEl.innerHTML = `<span class="text-emerald-600 dark:text-emerald-400 font-medium">● ${escapeHtml(activePeers.join(', '))} online now</span>`;
+                } else {
+                    statusEl.textContent = `Logged in as ${state.displayName} • Waiting for friend...`;
+                }
+            }, (err) => console.warn("Presence listener error:", err));
+        }
+
+        // ---------------------------------------------------------------------
+        // 5. SENDING MESSAGES
+        // ---------------------------------------------------------------------
+        const messageForm = document.getElementById('message-form');
+        const messageInput = document.getElementById('message-input');
+
+        // Auto-expand textarea height & allow Enter to send (Shift+Enter for newline)
+        messageInput.addEventListener('input', function() {
+            this.style.height = 'auto';
+            this.style.height = Math.min(this.scrollHeight, 128) + 'px';
+        });
+
+        messageInput.addEventListener('keydown', function(e) {
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                messageForm.dispatchEvent(new Event('submit'));
+            }
+        });
+
+        messageForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const text = messageInput.value.trim();
+            if (!text || !state.cryptoKey) return;
+
+            messageInput.value = '';
+            messageInput.style.height = 'auto';
+            document.getElementById('emoji-picker').classList.add('hidden');
+
+            try {
+                // Encrypt both display name and message body locally
+                const encSender = await encryptText(state.displayName, state.cryptoKey);
+                const encBody = await encryptText(text, state.cryptoKey);
+
+                const msgPayload = {
+                    senderId: state.userId,
+                    senderIv: encSender.iv,
+                    senderCipher: encSender.ciphertext,
+                    bodyIv: encBody.iv,
+                    bodyCipher: encBody.ciphertext,
+                    timestamp: Date.now(),
+                    readBy: [state.userId]
+                };
+
+                if (isFirebaseReady && auth.currentUser) {
+                    const collectionName = `voyage_msgs_${state.roomId}`;
+                    const msgsRef = collection(db, 'artifacts', appId, 'public', 'data', collectionName);
+                    await addDoc(msgsRef, msgPayload);
+                } else {
+                    // Local fallback mode if Firebase isn't configured
+                    state.messages.push({
+                        id: crypto.randomUUID(),
+                        senderId: state.userId,
+                        senderName: state.displayName,
+                        text: text,
+                        timestamp: Date.now(),
+                        readBy: [state.userId],
+                        decryptionFailed: false
+                    });
+                    renderMessages(state.messages);
+                }
+            } catch (err) {
+                console.error("Failed to send encrypted message:", err);
+                showToast("Failed to encrypt or send message.", "error");
+            }
+        });
+
+        // ---------------------------------------------------------------------
+        // 6. RENDERING MESSAGES & UI HELPERS
+        // ---------------------------------------------------------------------
+        function renderMessages(messages) {
+            const listEl = document.getElementById('messages-list');
+            const containerEl = document.getElementById('messages-container');
+            
+            // Check if user is scrolled near bottom before re-rendering
+            const isNearBottom = containerEl.scrollHeight - containerEl.scrollTop - containerEl.clientHeight < 120;
+
+            if (messages.length === 0) {
+                listEl.innerHTML = `
+                    <div class="text-center py-12 px-4">
+                        <div class="w-12 h-12 rounded-2xl bg-slate-200/70 dark:bg-slate-800/80 mx-auto flex items-center justify-center text-slate-400 mb-3">
+                            <i data-lucide="message-square-dashed" class="w-6 h-6"></i>
+                        </div>
+                        <p class="text-sm font-medium text-slate-600 dark:text-slate-300">No messages in this room yet</p>
+                        <p class="text-xs text-slate-400 mt-1">Share the Room Code <strong class="font-mono text-brand-500">${escapeHtml(state.roomId)}</strong> & Passphrase with your friend to start chatting.</p>
+                    </div>
+                `;
+                lucide.createIcons();
+                return;
+            }
+
+            listEl.innerHTML = messages.map((msg) => {
+                const isMine = msg.senderId === state.userId;
+                const timeStr = formatTime(msg.timestamp);
+                const isReadByPeer = msg.readBy && msg.readBy.some(id => id !== state.userId);
+
+                // Format multiline text safely
+                const formattedText = escapeHtml(msg.text).replace(/\n/g, '<br>');
+
+                if (msg.decryptionFailed) {
+                    return `
+                        <div class="flex justify-center my-2 msg-animate">
+                            <div class="px-3.5 py-2 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-600 dark:text-rose-400 text-xs flex items-center gap-2">
+                                <i data-lucide="shield-alert" class="w-4 h-4 shrink-0"></i>
+                                <span>${formattedText}</span>
+                            </div>
+                        </div>
+                    `;
+                }
+
+                if (isMine) {
+                    return `
+                        <div class="flex flex-col items-end msg-animate">
+                            <div class="max-w-[82%] sm:max-w-[70%] px-4 py-2.5 rounded-2xl rounded-br-sm bg-brand-600 text-white shadow-sm text-sm leading-relaxed break-words">
+                                ${formattedText}
+                            </div>
+                            <div class="flex items-center gap-1.5 mt-1 px-1 text-[11px] text-slate-400">
+                                <span>${timeStr}</span>
+                                <span title="${isReadByPeer ? 'Read by recipient' : 'Sent & Encrypted'}" class="${isReadByPeer ? 'text-brand-500 dark:text-brand-400' : 'text-slate-400'}">
+                                    ${isReadByPeer ? '✓✓' : '✓'}
+                                </span>
+                            </div>
+                        </div>
+                    `;
+                } else {
+                    return `
+                        <div class="flex flex-col items-start msg-animate">
+                            <span class="text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1 px-1">${escapeHtml(msg.senderName)}</span>
+                            <div class="max-w-[82%] sm:max-w-[70%] px-4 py-2.5 rounded-2xl rounded-bl-sm bg-white dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700/80 text-slate-800 dark:text-slate-100 shadow-sm text-sm leading-relaxed break-words">
+                                ${formattedText}
+                            </div>
+                            <div class="flex items-center gap-1.5 mt-1 px-1 text-[11px] text-slate-400">
+                                <span>${timeStr}</span>
+                            </div>
+                        </div>
+                    `;
+                }
+            }).join('');
+
+            lucide.createIcons();
+
+            if (isNearBottom || messages.length <= 2) {
+                containerEl.scrollTop = containerEl.scrollHeight;
+            }
+        }
+
+        // ---------------------------------------------------------------------
+        // 7. RUSSIAN / ENGLISH PHRASEBOOK, EMOJIS & WORLD CLOCKS
+        // ---------------------------------------------------------------------
+        const travelPhrases = [
+            { en: "Landed safely!", ru: "Приземлился благополучно!" },
+            { en: "How's the weather there?", ru: "Как там погода?" },
+            { en: "Good morning!", ru: "Доброе утро!" },
+            { en: "Good night!", ru: "Спокойной ночи!" },
+            { en: "Send photos!", ru: "Пришли фотки!" },
+            { en: "Talk later!", ru: "Поговорим позже!" },
+            { en: "Everything okay?", ru: "Всё хорошо?" },
+            { en: "Have a great trip!", ru: "Отличного путешествия!" }
+        ];
+
+        const phraseChipsContainer = document.getElementById('phrase-chips');
+        travelPhrases.forEach(item => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = "px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-800 border border-indigo-200/70 dark:border-slate-700 hover:border-brand-500 text-xs text-left transition shadow-sm";
+            btn.innerHTML = `<span class="font-medium text-slate-800 dark:text-slate-200">${item.en}</span> <span class="text-slate-400">•</span> <span class="text-brand-600 dark:text-brand-400">${item.ru}</span>`;
+            btn.onclick = () => {
+                const bilingual = document.getElementById('toggle-bilingual-mode').checked;
+                const snippet = bilingual ? `${item.en} (${item.ru})` : item.ru;
+                const current = messageInput.value;
+                messageInput.value = current ? `${current} ${snippet}` : snippet;
+                messageInput.focus();
+            };
+            phraseChipsContainer.appendChild(btn);
+        });
+
+        const emojis = [
+            '👋', '😊', '😂', '❤️', '🔥', '👍', '🙌', '🎉', '✈️', '🇷🇺',
+            '🌍', '📸', '🍽️', '☕', '❄️', '☀️', '🚇', '🏨', '🙏', '🥳'
+        ];
+        const emojiGrid = document.getElementById('emoji-grid');
+        emojis.forEach(emoji => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.textContent = emoji;
+            btn.className = "p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-700 transition";
+            btn.onclick = () => {
+                messageInput.value += emoji;
+                messageInput.focus();
+            };
+            emojiGrid.appendChild(btn);
+        });
+
+        // Live Dual Timezone Updater (User Local Time vs Moscow Europe/Moscow)
+        function updateClocks() {
+            const now = new Date();
+            const localStr = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+            
+            let mskStr = '--:--';
+            try {
+                mskStr = now.toLocaleTimeString([], {
+                    timeZone: 'Europe/Moscow',
+                    hour: '2-digit',
+                    minute: '2-digit'
+                });
+            } catch (e) {
+                // Fallback UTC+3 calculation
+                const utc = now.getTime() + (now.getTimezoneOffset() * 60000);
+                const msk = new Date(utc + (3600000 * 3));
+                mskStr = msk.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+            }
+
+            ['login-local-time', 'chat-local-time', 'mobile-local-time'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.textContent = localStr;
+            });
+            ['login-msk-time', 'chat-msk-time', 'mobile-msk-time'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.textContent = mskStr;
+            });
+        }
+        updateClocks();
+        setInterval(updateClocks, 10000);
+
+        // ---------------------------------------------------------------------
+        // 8. WINDOW-EXPOSED UI ACTIONS
+        // ---------------------------------------------------------------------
+        window.toggleTheme = () => {
+            document.documentElement.classList.toggle('dark');
+        };
+
+        window.togglePassphraseVisibility = () => {
+            const input = document.getElementById('input-passphrase');
+            const icon = document.getElementById('pass-eye-icon');
+            if (input.type === 'password') {
+                input.type = 'text';
+                icon.setAttribute('data-lucide', 'eye-off');
+            } else {
+                input.type = 'password';
+                icon.setAttribute('data-lucide', 'eye');
+            }
+            lucide.createIcons();
+        };
+
+        window.generateRandomRoom = () => {
+            const adjectives = ['MOSCOW', 'NEVA', 'VOLGA', 'TRANSIT', 'VOYAGE', 'AURORA', 'SUMMIT'];
+            const adj = adjectives[Math.floor(Math.random() * adjectives.length)];
+            const num = Math.floor(1000 + Math.random() * 9000);
+            document.getElementById('input-room').value = `${adj}-${num}`;
+        };
+
+        window.toggleLangHelper = () => {
+            document.getElementById('lang-helper-drawer').classList.toggle('hidden');
+        };
+
+        window.toggleEmojiPicker = () => {
+            document.getElementById('emoji-picker').classList.toggle('hidden');
+        };
+
+        window.openTranslator = (dir) => {
+            const text = encodeURIComponent(messageInput.value.trim());
+            const url = dir === 'en-ru'
+                ? `https://translate.google.com/?sl=en&tl=ru&text=${text}&op=translate`
+                : `https://translate.google.com/?sl=ru&tl=en&text=${text}&op=translate`;
+            window.open(url, '_blank', 'noopener,noreferrer');
+        };
+
+        window.copyInviteDetails = () => {
+            const room = state.roomId || document.getElementById('input-room').value.trim().toUpperCase();
+            if (!room) {
+                showToast("Enter or generate a Room Code first.", "warning");
+                return;
+            }
+            const shareUrl = new URL(window.location.href);
+            shareUrl.searchParams.set('room', room);
+
+            const inviteText = `Join my encrypted VoyageChat room:\nRoom Code: ${room}\nLink: ${shareUrl.toString()}\n(Ask me for the secret passphrase!)`;
+
+            // Use execCommand('copy') for reliable iframe clipboard support
+            const tempTextArea = document.createElement('textarea');
+            tempTextArea.value = inviteText;
+            tempTextArea.style.position = 'fixed';
+            tempTextArea.style.opacity = '0';
+            document.body.appendChild(tempTextArea);
+            tempTextArea.select();
+            try {
+                document.execCommand('copy');
+                showToast("Invite link & Room Code copied to clipboard!", "success");
+            } catch (err) {
+                showToast("Could not copy automatically. Share Room Code: " + room, "warning");
+            }
+            document.body.removeChild(tempTextArea);
+        };
+
+        window.leaveRoom = () => {
+            if (state.unsubscribeMessages) state.unsubscribeMessages();
+            if (state.unsubscribePresence) state.unsubscribePresence();
+            if (state.presenceInterval) clearInterval(state.presenceInterval);
+            
+            state.cryptoKey = null;
+            state.messages = [];
+            document.getElementById('chat-screen').classList.add('hidden');
+            document.getElementById('onboarding-screen').classList.remove('hidden');
+            showToast("Left room and cleared encryption key from memory.", "info");
+        };
+
+        function updateConnectionStatus(label, color) {
+            const badge = document.getElementById('connection-badge');
+            const text = document.getElementById('connection-text');
+            if (!badge || !text) return;
+            text.textContent = label;
+            if (color === 'amber') {
+                badge.className = "inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 shrink-0";
+            }
+        }
+
+        function formatTime(ts) {
+            if (!ts) return '';
+            return new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        }
+
+        function escapeHtml(str) {
+            return String(str)
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#039;");
+        }
+
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            
+            const colors = {
+                success: 'bg-emerald-600 text-white',
+                error: 'bg-rose-600 text-white',
+                warning: 'bg-amber-600 text-white',
+                info: 'bg-slate-800 text-white dark:bg-slate-700'
+            };
+
+            toast.className = `${colors[type] || colors.info} px-4 py-2.5 rounded-xl shadow-lg text-xs font-medium text-center transition-all duration-300 opacity-0 translate-y-[-8px]`;
+            toast.textContent = message;
+            container.appendChild(toast);
+
+            requestAnimationFrame(() => {
+                toast.classList.remove('opacity-0', 'translate-y-[-8px]');
+            });
+
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-[-8px]');
+                setTimeout(() => toast.remove(), 300);
+            }, 3200);
+        }
+    </script>
+</body>
+</html>
