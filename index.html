@@ -1057,5 +1057,57 @@
             }, 3200);
         }
     </script>
+    <script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.0/firebase-app.js";
+  import { getAnalytics } from "https://www.gstatic.com/firebasejs/13.5.0/firebase-analytics.js";
+  import {
+    getFirestore,
+    collection,
+    addDoc,
+    onSnapshot,
+    query,
+    orderBy,
+    serverTimestamp
+  } from "https://www.gstatic.com/firebasejs/13.5.0/firebase-firestore.js";
+
+  const firebaseConfig = {
+    apiKey: "AIzaSyCu9BrSE-jCXdal6nJwS9JhjjolxQtz2i8",
+    authDomain: "voyage-chat-ru.firebaseapp.com",
+    projectId: "voyage-chat-ru",
+    storageBucket: "voyage-chat-ru.firebasestorage.app",
+    messagingSenderId: "543600136624",
+    appId: "1:543600136624:web:c1fd2c940ecf8531304675",
+    measurementId: "G-B97ET03S38"
+  };
+
+  const app = initializeApp(firebaseConfig);
+  const analytics = getAnalytics(app);
+  const db = getFirestore(app);
+
+  window.VoyageFirebase = {
+    app,
+    analytics,
+    db,
+    sendEncryptedMessage: async (roomId, encryptedPayload) => {
+      await addDoc(collection(db, "rooms", roomId, "messages"), {
+        payload: encryptedPayload,
+        createdAt: serverTimestamp()
+      });
+    },
+    listenToRoom: (roomId, onNewDoc) => {
+      const q = query(
+        collection(db, "rooms", roomId, "messages"),
+        orderBy("createdAt", "asc")
+      );
+      return onSnapshot(q, (snapshot) => {
+        snapshot.docChanges().forEach((change) => {
+          if (change.type === "added") {
+            onNewDoc(change.doc.id, change.doc.data());
+          }
+        });
+      });
+    }
+  };
+</script>
 </body>
 </html>
